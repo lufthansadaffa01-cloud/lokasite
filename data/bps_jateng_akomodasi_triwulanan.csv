@@ -1,0 +1,9 @@
+periode,tahun,triwulan,basis_perbandingan,pertumbuhan_akomodasi_mamin_persen,pertumbuhan_ekonomi_jateng_persen,faktor_musiman_utama,sumber_resmi
+2023-Q1,2023,1,y-on-y,17.45,5.04,Awal Ramadan dan pemulihan mobilitas wisata daerah,BRS BPS Provinsi Jawa Tengah Triwulan I-2023
+2023-Q2,2023,2,y-on-y,10.45,5.23,Puncak mudik Idulfitri 1444 H dan libur sekolah tengah tahun,BRS BPS Provinsi Jawa Tengah Triwulan II-2023
+2023-Q3,2023,3,c-to-c,11.98,5.07,Penyelenggaraan MICE dan wisata konvensi kota besar,BRS BPS Provinsi Jawa Tengah Triwulan III-2023
+2023-FY,2023,4,Tahunan,11.24,4.98,Akumulasi tahunan termasuk libur Natal dan Tahun Baru,BRS BPS Provinsi Jawa Tengah Tahun 2023
+2024-Q1,2024,1,y-on-y,11.88,4.97,Bulan Ramadan 1445 H dan konsumsi buka puasa bersama,BRS BPS Provinsi Jawa Tengah Triwulan I-2024
+2024-Q2,2024,2,y-on-y,11.43,4.92,Arus mudik Idulfitri 1445 H dan libur kenaikan kelas,BRS BPS Provinsi Jawa Tengah Triwulan II-2024
+2024-Q3,2024,3,y-on-y,10.47,4.93,Musim kuliah baru mahasiswa dan festival budaya daerah,BRS BPS Provinsi Jawa Tengah Triwulan III-2024
+2024-FY,2024,4,Tahunan,,4.95,Akumulasi tahunan Provinsi Jawa Tengah (rilis 5 Feb 2025),BRS BPS Provinsi Jawa Tengah No. 12/02/33/Th. XIX

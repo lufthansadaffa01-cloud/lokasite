@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="LokaSite mengubah data makro resmi BPS 35 Kabupaten/Kota di Jawa Tengah menjadi analisis kelayakan lokasi, proyeksi arus kas, dan batas sewa aman untuk ekspansi UMKM F&B.">
+  <title>LokaSite: Intelijen Lokasi &amp; Ekspansi Ritel F&amp;B Jawa Tengah</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23171614'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-size='20' font-weight='800' text-anchor='middle' fill='%23F2EFE9'%3EL%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#konten-utama">Lewati ke konten utama</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="#konten-utama">
+        <span class="brand-mark">LokaSite</span>
+        <span class="brand-sub">JATENG 35 KAB/KOTA</span>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Navigasi analitik utama">
+        <ul class="nav-list">
+          <li><a class="nav-link" href="#deskriptif">1. Deskriptif</a></li>
+          <li><a class="nav-link" href="#diagnostik">2. Diagnostik</a></li>
+          <li><a class="nav-link" href="#prediktif">3. Prediktif</a></li>
+          <li><a class="nav-link" href="#preskriptif">4. Preskriptif</a></li>
+          <li><a class="nav-link" href="#pusat-data">Sumber Data &amp; SQL</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" id="tombol-tema" class="btn btn-compact" aria-pressed="false">
+          Mode Gelap
+        </button>
+        <button
+          type="button"
+          id="tombol-menu"
+          class="btn btn-compact mobile-menu-toggle"
+          aria-expanded="false"
+          aria-controls="menu-seluler"
+        >
+          Menu
+        </button>
+      </div>
+    </div>
+
+    <nav id="menu-seluler" class="mobile-drawer" aria-label="Navigasi seluler" hidden>
+      <ul class="mobile-nav-list">
+        <li><a class="nav-link mobile-nav-item" href="#deskriptif">1. Analitik Deskriptif (Peta &amp; Tabel)</a></li>
+        <li><a class="nav-link mobile-nav-item" href="#diagnostik">2. Analitik Diagnostik (Klaster &amp; Musiman)</a></li>
+        <li><a class="nav-link mobile-nav-item" href="#prediktif">3. Analitik Prediktif (Proyeksi 12 Bulan)</a></li>
+        <li><a class="nav-link mobile-nav-item" href="#preskriptif">4. Analitik Preskriptif (Simulasi Cabang)</a></li>
+        <li><a class="nav-link mobile-nav-item" href="#pusat-data">Sumber Data Resmi &amp; Skema SQL</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="konten-utama">
+    <div class="container">
+      <div id="status-global" class="status-banner is-loading" role="status" aria-live="polite">
+        <span id="teks-status-global">Memuat data resmi 35 Kabupaten/Kota BPS Provinsi Jawa Tengah...</span>
+        <button type="button" id="tombol-pulihkan-data" class="btn btn-compact" hidden>
+          Muat Ulang Data Bawaan
+        </button>
+      </div>
+    </div>
+
+    <!-- Hero Brief -->
+    <section class="hero-section">
+      <div class="container hero-grid">
+        <div>
+          <h1 class="hero-title">Ukur Kelayakan Lokasi Cabang F&amp;B dari Data Makro Resmi Jawa Tengah</h1>
+          <p class="hero-lead">
+            Banyak UMKM F&amp;B dan waralaba gagal ekspansi karena memilih kota hanya dari keramaian sesaat tanpa menghitung keseimbangan daya beli warga, kepadatan pasar, dan beban UMK staf. LokaSite menerjemahkan data resmi BPS 35 Kabupaten/Kota di Jawa Tengah menjadi empat tahap analitik hingga batas sewa tahunan yang aman.
+          </p>
+          <div class="hero-cta-row">
+            <a class="btn btn-accent" href="#preskriptif">Buka Simulator Buka Cabang</a>
+            <a class="btn" href="#pusat-data">Unduh CSV Data BPS</a>
+          </div>
+        </div>
+
+        <aside class="focal-panel" aria-label="Tolok ukur makro Provinsi Jawa Tengah">
+          <div class="panel-band band-ink">
+            <span>ACUAN MAKRO PROVINSI JAWA TENGAH</span>
+            <span>BPS &amp; KEPGUB</span>
+          </div>
+          <dl class="benchmark-list num">
+            <div class="benchmark-item">
+              <dt>Pengeluaran per Kapita Disesuaikan (2024)</dt>
+              <dd>Rp 12.276.000 / orang / tahun</dd>
+              <span class="benchmark-source">Sumber: BPS Provinsi Jawa Tengah (Metode PPP IPM)</span>
+            </div>
+            <div class="benchmark-item">
+              <dt>Total Populasi Cakupan Pasar (35 Kab/Kota)</dt>
+              <dd>37.540.962 jiwa</dd>
+              <span class="benchmark-source">Sumber: BPS Jawa Tengah Dalam Angka (2023)</span>
+            </div>
+            <div class="benchmark-item">
+              <dt>Rentang UMK Resmi Tahun 2025</dt>
+              <dd>Rp 2.170.475 s.d. Rp 3.454.827</dd>
+              <span class="benchmark-source">Sumber: SK Gubernur Jateng No. 561/45 Tahun 2024</span>
+            </div>
+            <div class="benchmark-item">
+              <dt>Pertumbuhan PDRB Akomodasi &amp; Makan Minum</dt>
+              <dd>11,24% (melampaui PDRB umum 4,98%)</dd>
+              <span class="benchmark-source">Sumber: BRS BPS Provinsi Jawa Tengah</span>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 1. Analitik Deskriptif -->
+    <section id="deskriptif" class="analytics-section" aria-labelledby="judul-deskriptif">
+      <div class="container">
+        <div class="section-header">
+          <span class="stage-tag band-ink">TAHAP 1: ANALITIK DESKRIPTIF</span>
+          <h2 id="judul-deskriptif" class="section-title">Peta Sebaran Pasar, UMK 2025, Pertumbuhan Ekonomi, dan Indeks Pengeluaran</h2>
+          <p class="section-desc">
+            Memetakan kondisi aktual 35 Kabupaten/Kota di Jawa Tengah. Klik titik wilayah pada peta atau baris tabel untuk memeriksa profil daya beli, kepadatan penduduk, dan upah minimum regionalnya.
+          </p>
+        </div>
+
+        <div class="control-bar cols-4">
+          <div class="field-group">
+            <label for="cari-wilayah">Cari Kabupaten atau Kota</label>
+            <input
+              type="search"
+              id="cari-wilayah"
+              class="input-control"
+              placeholder="Contoh: Surakarta, Banyumas, Kudus"
+            >
+          </div>
+          <div class="field-group">
+            <label for="filter-klaster">Filter Klaster Wilayah</label>
+            <select id="filter-klaster" class="select-control">
+              <option value="SEMUA">Semua Klaster (35 Wilayah)</option>
+              <option value="Metropolitan & Kampus">Metropolitan &amp; Kampus</option>
+              <option value="Koridor Industri & Manufaktur">Koridor Industri &amp; Manufaktur</option>
+              <option value="Penyangga & Wisata/Kuliner">Penyangga &amp; Wisata/Kuliner</option>
+              <option value="Agropolitan & Pasar Rakyat">Agropolitan &amp; Pasar Rakyat</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="metrik-peta">Indikator Warna &amp; Ukuran Peta</label>
+            <select id="metrik-peta" class="select-control">
+              <option value="pengeluaran_2024">Pengeluaran per Kapita 2024 (Ribu Rp)</option>
+              <option value="kepadatan">Kepadatan Penduduk (Jiwa/km²)</option>
+              <option value="umk_2025">UMK Resmi 2025 (Rp/Bulan)</option>
+              <option value="laju_pdrb">Laju Pertumbuhan PDRB (%)</option>
+              <option value="skor_kelayakan">Skor Kelayakan Dasar LokaSite (0-100)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <button type="button" id="reset-filter-deskriptif" class="btn">Reset Filter</button>
+          </div>
+        </div>
+
+        <div class="map-workbench">
+          <div class="map-frame">
+            <div class="map-svg-wrap">
+              <svg
+                id="peta-jateng"
+                class="jateng-svg"
+                viewBox="0 0 820 440"
+                role="img"
+                aria-label="Peta interaktif 35 Kabupaten dan Kota di Provinsi Jawa Tengah"
+              >
+                <title>Peta Sebaran Indikator Makro 35 Kabupaten dan Kota Jawa Tengah</title>
+                <!-- Simplified geographic boundary of Central Java (108.6E-111.7E, 6.4S-8.2S) -->
+                <path
+                  class="jateng-land"
+                  d="M 58,128 L 122,126 L 198,132 L 265,134 L 325,130 L 392,135 L 448,118 L 495,58 L 534,88 L 575,108 L 642,96 L 718,92 L 764,158 L 732,208 L 664,238 L 656,315 L 622,362 L 568,334 L 495,332 L 408,336 L 315,326 L 235,318 L 138,342 L 78,325 L 54,242 Z"
+                ></path>
+                <g id="grup-titik-peta"></g>
+              </svg>
+            </div>
+            <div class="map-legend">
+              <span id="keterangan-skala-peta">Ukuran lingkaran dan kepekatan warna mengikuti nilai indikator terpilih.</span>
+              <span>Gunakan Tab + Enter atau klik titik untuk memilih wilayah.</span>
+            </div>
+          </div>
+
+          <div class="region-inspector" aria-live="polite">
+            <div class="panel-band band-ink">
+              <span>DETAIL WILAYAH TERPILIH</span>
+              <span id="inspektor-kode" class="num">3374</span>
+            </div>
+            <div class="inspector-body">
+              <div>
+                <h3 id="inspektor-nama" class="inspector-title">Kota Semarang</h3>
+                <p id="inspektor-klaster" class="inspector-meta">Metropolitan &amp; Kampus</p>
+              </div>
+              <dl class="metric-pairs num" id="inspektor-metrik"></dl>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button type="button" id="tombol-kirim-prediktif" class="btn btn-data btn-compact">
+                  Proyeksikan 12 Bulan Wilayah Ini
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-panel">
+          <div class="panel-band band-ink">
+            <span>TABEL DATA MAKRO 35 KABUPATEN/KOTA JAWA TENGAH</span>
+            <span id="jumlah-baris-tampil" class="num">35 dari 35 wilayah</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table num" aria-label="Tabel indikator makro 35 Kabupaten dan Kota di Jawa Tengah">
+              <thead>
+                <tr>
+                  <th scope="col">Kode</th>
+                  <th scope="col">
+                    <button type="button" class="sort-btn" data-sort="nama_wilayah">Kabupaten / Kota</button>
+                  </th>
+                  <th scope="col">Klaster Wilayah</th>
+                  <th scope="col" class="num-col">
+                    <button type="button" class="sort-btn" data-sort="pengeluaran_2024">Pengeluaran 2024 (Ribu Rp)</button>
+                  </th>
+                  <th scope="col" class="num-col">
+                    <button type="button" class="sort-btn" data-sort="indeks_pengeluaran">Indeks Jateng (=100)</button>
+                  </th>
+                  <th scope="col" class="num-col">
+                    <button type="button" class="sort-btn" data-sort="penduduk">Penduduk (Jiwa)</button>
+                  </th>
+                  <th scope="col" class="num-col">
+                    <button type="button" class="sort-btn" data-sort="kepadatan">Kepadatan (/km²)</button>
+                  </th>
+                  <th scope="col" class="num-col">
+                    <button type="button" class="sort-btn" data-sort="umk_2025">UMK 2025 (Rp)</button>
+                  </th>
+                  <th scope="col" class="num-col">
+                    <button type="button" class="sort-btn" data-sort="laju_pdrb">Laju PDRB (%)</button>
+                  </th>
+                  <th scope="col" class="num-col">
+                    <button type="button" class="sort-btn" data-sort="skor_kelayakan">Skor Dasar</button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="isi-tabel-deskriptif"></tbody>
+            </table>
+          </div>
+          <div id="kosong-tabel" class="empty-state-box" hidden>
+            <p><strong>Tidak ada wilayah yang cocok dengan filter saat ini.</strong> Kata kunci atau filter klaster menyaring seluruh 35 kabupaten/kota.</p>
+            <button type="button" id="tombol-reset-kosong" class="btn btn-compact">Reset Filter Wilayah</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Analitik Diagnostik -->
+    <section id="diagnostik" class="analytics-section" aria-labelledby="judul-diagnostik">
+      <div class="container">
+        <div class="section-header">
+          <span class="stage-tag band-data">TAHAP 2: ANALITIK DIAGNOSTIK</span>
+          <h2 id="judul-diagnostik" class="section-title">Mengapa Daya Beli Berbeda Antar-Klaster dan Kapan Puncak Musiman Terjadi?</h2>
+          <p class="section-desc">
+            Membedah akar perbedaan daya beli antara pusat kota pendidikan, koridor pabrik manufaktur, kabupaten penyangga wisata/kuliner, dan agropolitan, dilengkapi uji regresi OLS lintas 35 wilayah serta pola musiman triwulanan sektor makan-minum.
+          </p>
+        </div>
+
+        <div class="diagnostic-layout">
+          <div>
+            <h3 style="margin-top:0;">Perbandingan Empat Klaster Ekonomi Wilayah</h3>
+            <div id="daftar-klaster-diagnostik" class="cluster-strip-list num"></div>
+          </div>
+
+          <div class="ols-panel">
+            <div class="panel-band band-data">
+              <span>DIAGNOSIS REGRESI OLS PENGGERAK DAYA BELI (N = 35)</span>
+              <span>CARA DEVIASI</span>
+            </div>
+            <div class="panel-inner">
+              <p style="margin-top:0; font-size:0.9rem;">
+                Menguji seberapa kuat <strong>X1 = UMK 2025 (juta Rp)</strong> dan <strong>X2 = Kepadatan Penduduk (ribu jiwa/km²)</strong> menjelaskan variasi <strong>Y = Pengeluaran per Kapita 2024 (ribu Rp/tahun)</strong> di 35 wilayah Jawa Tengah:
+              </p>
+              <div id="persamaan-ols" class="formula-note num">Memuat estimasi OLS...</div>
+              <div class="table-scroll" style="margin-top:0.85rem;">
+                <table class="data-table num" aria-label="Hasil regresi OLS pemicu daya beli daerah">
+                  <thead>
+                    <tr>
+                      <th scope="col">Variabel</th>
+                      <th scope="col" class="num-col">Koefisien (b)</th>
+                      <th scope="col" class="num-col">Galat Baku (SE)</th>
+                      <th scope="col" class="num-col">t-hitung</th>
+                      <th scope="col">Temuan Diagnostik</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabel-regresi-ols"></tbody>
+                </table>
+              </div>
+              <p id="ringkasan-ols" style="margin:0.85rem 0 0; font-size:0.86rem; color:var(--ink-muted);"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="seasonal-panel" style="margin-top:1.5rem;">
+          <div class="panel-band band-data">
+            <span>POLA MUSIMAN BELANJA AKOMODASI &amp; MAKAN MINUM JAWA TENGAH (2023-2024)</span>
+            <span>BRS BPS JATENG</span>
+          </div>
+          <div class="panel-inner">
+            <p style="margin-top:0; font-size:0.9rem;">
+              Pertumbuhan tahunan sektor Penyediaan Akomodasi dan Makan Minum selalu melampaui pertumbuhan ekonomi umum Jawa Tengah, dengan lonjakan terkuat saat <strong>Ramadan dan arus mudik Idulfitri (Triwulan I-II)</strong> serta libur sekolah/akhir tahun.
+            </p>
+            <div id="grafik-musiman-wadah" class="chart-svg-box"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Analitik Prediktif -->
+    <section id="prediktif" class="analytics-section" aria-labelledby="judul-prediktif">
+      <div class="container">
+        <div class="section-header">
+          <span class="stage-tag band-accent">TAHAP 3: ANALITIK PREDIKTIF</span>
+          <h2 id="judul-prediktif" class="section-title">Proyeksi Permintaan 12 Bulan ke Depan dan Arus Kas Bersih Bulanan</h2>
+          <p class="section-desc">
+            Memperkirakan volume transaksi bulanan dan arus kas bersih gerai selama 12 bulan ke depan berdasarkan tren pertumbuhan riil pengeluaran warga (2023 ke 2024), laju PDRB daerah, indeks musiman BRS BPS, dan struktur biaya UMK 2025 setempat.
+          </p>
+        </div>
+
+        <div class="control-bar cols-3">
+          <div class="field-group">
+            <label for="pilih-wilayah-prediktif">Pilih Kabupaten/Kota Target</label>
+            <select id="pilih-wilayah-prediktif" class="select-control"></select>
+          </div>
+          <div class="field-group">
+            <label for="harga-prediktif">Harga Jual Rata-rata Produk (Rp)</label>
+            <input type="number" id="harga-prediktif" class="input-control num" value="22000" min="5000" max="250000" step="1000">
+          </div>
+          <div class="field-group">
+            <label for="sewa-prediktif">Sewa Tempat Tahunan di Lokasi Ini (Rp)</label>
+            <input type="number" id="sewa-prediktif" class="input-control num" value="84000000" min="12000000" max="2000000000" step="2000000">
+          </div>
+        </div>
+
+        <div id="ringkasan-prediktif" class="predictive-summary num"></div>
+
+        <div class="table-panel">
+          <div class="panel-band band-accent">
+            <span id="judul-grafik-prediktif">PROYEKSI ARUS KAS BERSIH 12 BULAN KE DEPAN</span>
+            <span>4 STAF UMK 2025 + HPP 38%</span>
+          </div>
+          <div class="panel-inner">
+            <div id="grafik-prediktif-wadah" class="chart-svg-box"></div>
+            <div class="table-scroll" style="margin-top:1rem;">
+              <table class="data-table num" aria-label="Tabel rincian proyeksi permintaan dan arus kas bersih 12 bulan">
+                <thead>
+                  <tr>
+                    <th scope="col">Bulan</th>
+                    <th scope="col">Faktor Musiman</th>
+                    <th scope="col" class="num-col">Indeks Musiman</th>
+                    <th scope="col" class="num-col">Est. Porsi Terjual</th>
+                    <th scope="col" class="num-col">Omzet Kotor (Rp)</th>
+                    <th scope="col" class="num-col">HPP + Operasional + Gaji UMK (Rp)</th>
+                    <th scope="col" class="num-col">Sewa Bulanan (Rp)</th>
+                    <th scope="col" class="num-col">Arus Kas Bersih (Rp)</th>
+                  </tr>
+                </thead>
+                <tbody id="tabel-prediktif-bulanan"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Analitik Preskriptif -->
+    <section id="preskriptif" class="analytics-section" aria-labelledby="judul-preskriptif">
+      <div class="container">
+        <div class="section-header">
+          <span class="stage-tag band-accent">TAHAP 4: ANALITIK PRESKRIPTIF</span>
+          <h2 id="judul-preskriptif" class="section-title">Simulator Buka Cabang: Rekomendasi 3 Wilayah Paling Layak &amp; Batas Sewa Aman</h2>
+          <p class="section-desc">
+            Masukkan anggaran sewa tahunan, harga jual rata-rata produk, target margin bersih, serta jumlah staf. Sistem mengevaluasi seluruh 35 Kabupaten/Kota di Jawa Tengah dan mengurutkan 3 lokasi paling layak beserta plafon maksimal biaya sewa agar target margin tidak tergerus beban UMK.
+          </p>
+        </div>
+
+        <div class="prescriptive-grid">
+          <form id="form-simulasi" class="focal-panel" novalidate>
+            <div class="panel-band band-accent">
+              <span>PARAMETER KEPUTUSAN EKSPANSI</span>
+              <span>INPUT UMKM</span>
+            </div>
+            <div class="sim-form">
+              <div class="field-group">
+                <label for="sim-anggaran-sewa">Anggaran Sewa Tahunan (Rp / tahun)</label>
+                <input type="number" id="sim-anggaran-sewa" class="input-control num" value="90000000" min="10000000" max="2000000000" step="5000000" required>
+                <span class="field-hint">Contoh: 90000000 untuk ruko Rp 90 juta per tahun.</span>
+              </div>
+
+              <div class="field-group">
+                <label for="sim-harga-jual">Harga Jual Rata-rata Produk (Rp / porsi)</label>
+                <input type="number" id="sim-harga-jual" class="input-control num" value="22000" min="5000" max="250000" step="1000" required>
+                <span class="field-hint">Rata-rata nilai belanja per porsi/cup menu utama.</span>
+              </div>
+
+              <div class="field-group">
+                <label for="sim-target-margin">Target Margin Bersih (%)</label>
+                <input type="number" id="sim-target-margin" class="input-control num" value="18" min="5" max="45" step="1" required>
+                <span class="field-hint">Persentase laba bersih dari omzet setelah HPP, gaji UMK, utilitas (8%), dan sewa.</span>
+              </div>
+
+              <div class="field-group">
+                <label for="sim-jumlah-staf">Jumlah Staf Operasional Cabang (orang)</label>
+                <input type="number" id="sim-jumlah-staf" class="input-control num" value="4" min="1" max="30" step="1" required>
+                <span class="field-hint">Dihitung penuh mengikuti UMK 2025 resmi masing-masing kabupaten/kota.</span>
+              </div>
+
+              <div class="field-group">
+                <label for="sim-rasio-hpp">Rasio HPP Bahan Baku (%)</label>
+                <input type="number" id="sim-rasio-hpp" class="input-control num" value="38" min="15" max="65" step="1" required>
+              </div>
+
+              <p id="pesan-validasi-sim" style="margin:0; color:var(--color-accent); font-weight:700;" role="alert" hidden></p>
+
+              <div style="display:flex; flex-wrap:wrap; gap:0.65rem;">
+                <button type="submit" class="btn btn-accent">Hitung 3 Wilayah Paling Layak</button>
+                <button type="button" id="reset-simulasi" class="btn">Standar Kedai Kopi</button>
+              </div>
+            </div>
+          </form>
+
+          <div>
+            <div id="wadah-rekomendasi" class="rank-list num" aria-live="polite"></div>
+            <div id="kosong-rekomendasi" class="empty-state-box table-panel" hidden>
+              <p><strong>Belum ada wilayah yang memenuhi target margin dan anggaran sewa ini.</strong> Kombinasi rasio HPP, jumlah staf UMK, dan target margin melebihi kapasitas pendapatan per gerai.</p>
+              <button type="button" id="tombol-standar-rekomendasi" class="btn btn-compact">Gunakan Parameter Standar UMKM</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Pusat Data Resmi & Skema Database (Tugas Kecil 1) -->
+    <section id="pusat-data" class="analytics-section" aria-labelledby="judul-pusat-data">
+      <div class="container">
+        <div class="section-header">
+          <span class="stage-tag band-amber">PAKET DASAR &amp; SUMBER DATA (TUGAS KECIL 1)</span>
+          <h2 id="judul-pusat-data" class="section-title">Empat Sumber Data Resmi, Unduhan CSV, dan Arsitektur Database SQL</h2>
+          <p class="section-desc">
+            Seluruh angka yang diolah LokaSite bersumber dari publikasi resmi Badan Pusat Statistik (BPS) dan Keputusan Gubernur Jawa Tengah. Anda dapat mengunduh berkas CSV mentahnya atau mengunggah berkas CSV pembaruan untuk diuji langsung di peramban.
+          </p>
+        </div>
+
+        <div class="datahub-grid">
+          <div class="source-card">
+            <h3 style="margin-top:0;">1. Unduh Dataset Resmi yang Dipakai Website</h3>
+            <p style="font-size:0.9rem; color:var(--ink-muted);">
+              Berkas CSV bersih berisi 35 Kabupaten/Kota Jawa Tengah (kode BPS, koordinat ibu kota, pengeluaran per kapita 2023-2024, jumlah penduduk, luas wilayah, UMK 2024-2025, laju PDRB) serta seri triwulanan sektor makan-minum.
+            </p>
+            <div style="display:flex; flex-wrap:wrap; gap:0.65rem; margin-bottom:1rem;">
+              <a class="btn btn-data" href="data/bps_jateng_35_kabkota.csv" download="bps_jateng_35_kabkota.csv">
+                Unduh CSV 35 Kab/Kota
+              </a>
+              <a class="btn" href="data/bps_jateng_akomodasi_triwulanan.csv" download="bps_jateng_akomodasi_triwulanan.csv">
+                Unduh CSV Triwulanan Mamin
+              </a>
+            </div>
+
+            <h4>Uji Unggah CSV Pembaruan BPS</h4>
+            <div class="field-group">
+              <label for="unggah-csv">Pilih berkas CSV dengan kolom skema LokaSite</label>
+              <input type="file" id="unggah-csv" class="input-control" accept=".csv,text/csv">
+              <span class="field-hint">Data dihitung lokal di peramban Anda tanpa dikirim ke peladen luar.</span>
+            </div>
+          </div>
+
+          <div class="source-card">
+            <h3 style="margin-top:0;">2. Empat Sumber Data Utama</h3>
+            <div class="table-scroll">
+              <table class="data-table" aria-label="Daftar empat sumber data resmi LokaSite">
+                <thead>
+                  <tr>
+                    <th scope="col">Variabel Bisnis</th>
+                    <th scope="col">Kegunaan di Dasbor</th>
+                    <th scope="col">Sumber Resmi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Pengeluaran per Kapita</strong></td>
+                    <td>Mengukur daya beli riil warga per kabupaten/kota (2023-2024)</td>
+                    <td>BPS RI &amp; BPS Provinsi Jawa Tengah (Komponen IPM PPP)</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Jumlah Penduduk &amp; Luas</strong></td>
+                    <td>Mengukur ukuran pasar (37,54 juta jiwa) dan kepadatan target</td>
+                    <td>BPS Provinsi Jawa Tengah Dalam Angka</td>
+                  </tr>
+                  <tr>
+                    <td><strong>UMK (Upah Minimum)</strong></td>
+                    <td>Estimasi biaya gaji staf cabang &amp; daya beli pekerja formal (2024-2025)</td>
+                    <td>BPS Jateng &amp; SK Gubernur Jateng No. 561/45 Tahun 2024</td>
+                  </tr>
+                  <tr>
+                    <td><strong>PDRB Lapangan Usaha</strong></td>
+                    <td>Pertumbuhan ekonomi daerah &amp; tren triwulanan Akomodasi Makan Minum</td>
+                    <td>BRS BPS Jawa Tengah &amp; Satu Data Indonesia</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-panel" style="margin-top:1.25rem;">
+          <div class="panel-band band-amber">
+            <span>RINGKASAN SKEMA RELASIONAL SQLITE (data/lokasite.db &amp; sql/schema.sql)</span>
+            <span>4 TABEL + 1 VIEW ANALITIK</span>
+          </div>
+          <div class="panel-inner">
+            <pre class="code-block"><code>wilayah_kabkota (kode_bps PK, nama_wilayah, tipe_wilayah, klaster_ekonomi, lat, lon, luas_wilayah_km2)
+  └── 1:1 ── indikator_makro_wilayah (id_indikator PK, kode_bps FK, pengeluaran_2023, pengeluaran_2024, penduduk_2023, umk_2024, umk_2025, laju_pdrb_2023, laju_akomodasi_mamin_2023)
+pdrb_akomodasi_triwulanan (periode PK, tahun, triwulan, basis_perbandingan, pertumbuhan_akomodasi_mamin_persen, pertumbuhan_ekonomi_jateng_persen, faktor_musiman_utama)
+skenario_simulasi_cabang (id_skenario PK, nama_skenario, anggaran_sewa_tahunan_rp, harga_jual_rata_rp, target_margin_persen, jumlah_staf, rasio_hpp_persen)
+v_analitik_wilayah (VIEW terhitung: kepadatan_jiwa_per_km2, pertumbuhan_pengeluaran_persen, indeks_pengeluaran_jateng, kenaikan_umk_persen)</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>LokaSite</strong>: Sistem Database Empat Jenis Analitik untuk Ekspansi UMKM F&amp;B Jawa Tengah.<br>
+        <span>Program Studi Bisnis Digital, Fakultas Ekonomika dan Bisnis, Universitas Diponegoro.</span>
+      </div>
+      <div class="footer-links">
+        <a href="sql/schema.sql">Skema SQL</a>
+        <a href="sql/queries_4_analitik.sql">Kueri 4 Analitik</a>
+        <a href="data/bps_jateng_35_kabkota.csv" download="bps_jateng_35_kabkota.csv">Unduh CSV</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -37,7 +37,7 @@ Palet dibatasi ketat pada netral kertas/tinta, 1 warna inti struktural data (Bir
 - **ENERGY 2 (Balanced)**: Kontras tipografi judul yang tegas dan blok header berwarna penuh seperti dek Lab Sains Data FEB UNDIP, tanpa efek pendaran atau animasi berlebihan.
 - **RHYTHM 3 (Varied)**: Setiap bagian memakai komposisi berbeda sesuai fungsi analitiknya:
   1. Hero dua kolom asimetris (narasi masalah ekspansi F&B di kiri, tolok ukur makro Provinsi Jawa Tengah di kanan).
-  2. Deskriptif berupa kanvas peta kartografi SVG 35 Kab/Kota Jawa Tengah berdampingan dengan panel inspeksi wilayah, diikuti tabel penyaringan penuh.
+  2. Deskriptif berupa kanvas peta interaktif batas administratif nyata 35 Kab/Kota Jawa Tengah (GeoJSON choropleth + sakelar OpenStreetMap, label nama seluruh daerah, pil indikator cepat, dan kontrol perbesaran) berdampingan dengan panel inspeksi komparatif terhadap rata-rata Jawa Tengah, diikuti tabel penyaringan penuh.
   3. Diagnostik memadukan matriks perbandingan 4 klaster wilayah dengan panel perhitungan regresi OLS nyata serta grafik musiman triwulanan BRS BPS.
   4. Prediktif berupa meja kerja proyeksi 12 bulan (kontrol parameter operasional di atas grafik batang arus kas bulanan dan rincian tabel).
   5. Preskriptif berupa formulir simulator sewa & margin di sisi kiri yang menghasilkan peringkat 3 wilayah paling layak beserta batas maksimal sewa aman di sisi kanan.
@@ -50,4 +50,4 @@ Palet dibatasi ketat pada netral kertas/tinta, 1 warna inti struktural data (Bir
 - **Mengapa memakai font `Plus Jakarta Sans` dengan `font-variant-numeric: tabular-nums`?** Memastikan keterbacaan istilah bahasa Indonesia pada layar kecil sekaligus menjaga kesejajaran desimal angka Rupiah dan persentase PDRB.
 - **Mengapa jarak antar-bagian dipisahkan garis pembatas struktural dan skala ruang yang berbeda antara ponsel dan desktop?** Mengelompokkan empat tahap kematangan analitik sebagai bab kerja yang jelas tanpa menyisakan ruang kosong berlebihan di layar ponsel.
 - **Mengapa kartu hanya dipakai pada pembanding klaster dan hasil 3 rekomendasi teratas, sementara data 35 wilayah disajikan sebagai tabel dan peta?** Memudahkan pemindaian 35 kabupaten/kota secara serentak dibanding menumpuk 35 kartu seragam.
-- **Mengapa memakai peta SVG koordinat geografis nyata Jawa Tengah dan grafik SVG terukur tanpa ilustrasi dekoratif?** Setiap elemen visual langsung merepresentasikan posisi spasial dan besaran angka resmi BPS Jawa Tengah tanpa hiasan kosong.
+- **Mengapa memakai peta batas administratif GeoJSON 35 Kab/Kota dengan opsi lapisan OpenStreetMap dan grafik SVG terukur tanpa ilustrasi dekoratif?** Setiap poligon, titik pusat daerah, dan label nama wilayah langsung merepresentasikan batas spasial serta besaran angka resmi BPS Jawa Tengah, sekaligus memberi keleluasaan menelusuri jaringan jalan melalui OpenStreetMap.

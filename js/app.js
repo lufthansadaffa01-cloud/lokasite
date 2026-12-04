@@ -20,16 +20,44 @@
     { bulan: "Bulan 12 (Des)", faktor: "Libur Natal, akhir tahun, dan wisata keluarga (BRS Q4)", indeks: 1.14 }
   ];
 
+  const BATAS_DARATAN_JATENG = [
+    [-8.20, 108.56],
+    [-6.40, 111.68]
+  ];
+
+  const OPSI_PAS_PROVINSI = {
+    paddingTopLeft: [10, 12],
+    paddingBottomRight: [52, 26]
+  };
+
+  const KODE_LABEL_PRIORITAS = new Set([
+    "3371", "3372", "3373", "3374", "3375", "3376",
+    "3301", "3302", "3308", "3312", "3315", "3316", "3318", "3319", "3320", "3329", "3400"
+  ]);
+
   const state = {
     wilayah: [],
     triwulanan: [],
+    geojson: null,
     kodeTerpilih: "3372",
+    kodeHover: null,
     cari: "",
     klaster: "SEMUA",
     metrikPeta: "pengeluaran_2024",
+    modePeta: "wilayah",
+    modeLabel: "otomatis",
+    petaDiperluas: false,
+    tampilanProvinsiUtuh: true,
     sortKolom: "skor_kelayakan",
     sortNaik: false
   };
+
+  let petaLeaflet = null;
+  let layerTileOsm = null;
+  let layerPoligon = null;
+  let layerTitik = null;
+  let layerLabel = null;
+  const indeksPoligonKode = new Map();
 
   const fmtInt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
   const fmtDec = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -198,130 +226,595 @@
     });
   }
 
-  function proyeksikanKoordinat(lon, lat) {
-    // Bounding box Provinsi Jawa Tengah: lon 108.75..111.65, lat -6.45..-8.05
-    const x = 60 + ((lon - 108.75) / (111.65 - 108.75)) * 700;
-    const y = 45 + ((-6.45 - lat) / (-6.45 - -8.05)) * 345;
-    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
+  const INFO_METRIK_PETA = {
+    pengeluaran_2024: {
+      nama: "Pengeluaran per Kapita 2024",
+      satuanPendek: "ribu Rp/thn",
+      formatNilai: (v) => `Rp ${fmtInt.format(v * 1000)}/thn`,
+      formatRentang: (v) => `Rp ${fmtOne.format(v / 1000)} jt`
+    },
+    skor_kelayakan: {
+      nama: "Skor Kelayakan Dasar LokaSite",
+      satuanPendek: "poin",
+      formatNilai: (v) => `${fmtOne.format(v)} / 100`,
+      formatRentang: (v) => `${fmtOne.format(v)}`
+    },
+    kepadatan: {
+      nama: "Kepadatan Penduduk",
+      satuanPendek: "jiwa/km²",
+      formatNilai: (v) => `${fmtInt.format(v)} jiwa/km²`,
+      formatRentang: (v) => `${fmtInt.format(v)}/km²`
+    },
+    umk_2025: {
+      nama: "UMK Resmi 2025",
+      satuanPendek: "Rp/bln",
+      formatNilai: (v) => `${formatRupiah(v)}/bln`,
+      formatRentang: (v) => `Rp ${fmtDec.format(v / 1e6)} jt`
+    },
+    laju_pdrb: {
+      nama: "Laju Pertumbuhan PDRB",
+      satuanPendek: "%",
+      formatNilai: (v) => `${fmtDec.format(v)}%`,
+      formatRentang: (v) => `${fmtDec.format(v)}%`
+    }
+  };
+
+  function warnaChoropleth(rasio, gelap) {
+    const paletTerang = ["#ECE9E0", "#CEE0EE", "#95BDDD", "#4E86B6", "#18436E"];
+    const paletGelap = ["#252624", "#1E3246", "#25486A", "#346899", "#5CA0DC"];
+    const palet = gelap ? paletGelap : paletTerang;
+    const idx = Math.min(palet.length - 1, Math.max(0, Math.floor(rasio * palet.length)));
+    return palet[idx];
+  }
+
+  function warnaTitikMetrik(rasio, aktif, gelap) {
+    if (aktif) return gelap ? "#F07B67" : "#B32D1B";
+    if (rasio >= 0.66) return gelap ? "#7AB6F0" : "#18436E";
+    if (rasio >= 0.35) return "#E5A923";
+    return gelap ? "#8B9AA8" : "#5B6670";
+  }
+
+  function formatKoordinatLSBT(lat, lon) {
+    const arahLat = lat < 0 ? "LS" : "LU";
+    const arahLon = lon >= 0 ? "BT" : "BB";
+    return `${fmtDec.format(Math.abs(lat))}° ${arahLat}, ${fmtDec.format(Math.abs(lon))}° ${arahLon}`;
+  }
+
+  function peringkatWilayahPadaMetrik(kodeBps, metrik) {
+    const urut = [...state.wilayah].sort((a, b) => b[metrik] - a[metrik]);
+    const idx = urut.findIndex((d) => d.kode_bps === kodeBps);
+    return idx >= 0 ? idx + 1 : 1;
+  }
+
+  function sinkronkanPilMetrik() {
+    const sel = document.getElementById("metrik-peta");
+    if (sel && sel.value !== state.metrikPeta) {
+      sel.value = state.metrikPeta;
+    }
+    document.querySelectorAll("#pil-metrik-peta .metric-pill").forEach((btn) => {
+      const aktif = btn.getAttribute("data-metrik") === state.metrikPeta;
+      btn.classList.toggle("is-active", aktif);
+      btn.setAttribute("aria-pressed", String(aktif));
+    });
+  }
+
+  function perbaruiTombolLabel() {
+    const btn = document.getElementById("tombol-label-peta");
+    if (!btn) return;
+    const teksMap = {
+      otomatis: "Nama Daerah: Rapi",
+      semua: "Nama Daerah: Semua",
+      sembunyi: "Nama Daerah: Sembunyi"
+    };
+    btn.textContent = teksMap[state.modeLabel] || "Nama Daerah: Rapi";
+    btn.setAttribute("aria-pressed", String(state.modeLabel !== "sembunyi"));
+  }
+
+  function tampilkanTooltipPeta(kodeBps) {
+    const kartu = document.getElementById("tooltip-peta");
+    if (!kartu) return;
+    if (!kodeBps) {
+      kartu.hidden = true;
+      return;
+    }
+
+    const d = state.wilayah.find((w) => w.kode_bps === kodeBps);
+    if (!d) {
+      kartu.hidden = true;
+      return;
+    }
+
+    const info = INFO_METRIK_PETA[state.metrikPeta] || INFO_METRIK_PETA.pengeluaran_2024;
+    const peringkat = peringkatWilayahPadaMetrik(d.kode_bps, state.metrikPeta);
+
+    kartu.innerHTML = `
+      <div class="map-hover-title">${d.nama_wilayah}</div>
+      <div class="map-hover-sub">${d.klaster_ekonomi} &middot; BPS ${d.kode_bps}</div>
+      <div><strong>${info.nama}:</strong> ${info.formatNilai(d[state.metrikPeta])} (#${peringkat}/35)</div>
+      <div><strong>UMK 2025:</strong> ${formatRupiah(d.umk_2025)} &middot; <strong>Skor:</strong> ${fmtOne.format(d.skor_kelayakan)}</div>
+    `;
+    kartu.hidden = false;
+  }
+
+  function pastikanPetaLeaflet() {
+    if (petaLeaflet || typeof window.L === "undefined") return;
+
+    const wadah = document.getElementById("peta-jateng");
+    petaLeaflet = window.L.map(wadah, {
+      zoomControl: false,
+      attributionControl: true,
+      zoomSnap: 0.05,
+      zoomDelta: 0.65,
+      minZoom: 6.5,
+      maxZoom: 15
+    });
+
+    petaLeaflet.attributionControl.setPrefix(false);
+
+    petaLeaflet.createPane("choroplethPane");
+    petaLeaflet.getPane("choroplethPane").style.zIndex = "410";
+
+    petaLeaflet.createPane("markerPaneCustom");
+    petaLeaflet.getPane("markerPaneCustom").style.zIndex = "620";
+
+    petaLeaflet.createPane("labelPaneCustom");
+    petaLeaflet.getPane("labelPaneCustom").style.zIndex = "650";
+    petaLeaflet.getPane("labelPaneCustom").style.pointerEvents = "none";
+
+    layerTileOsm = window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>'
+    });
+
+    layerTitik = window.L.layerGroup().addTo(petaLeaflet);
+    layerLabel = window.L.layerGroup().addTo(petaLeaflet);
+
+    petaLeaflet.fitBounds(BATAS_DARATAN_JATENG, { ...OPSI_PAS_PROVINSI, animate: false });
+
+    petaLeaflet.on("zoomend", () => {
+      renderLabelDaerah();
+    });
+
+    petaLeaflet.on("dragstart", () => {
+      state.tampilanProvinsiUtuh = false;
+    });
+
+    if (typeof window.ResizeObserver !== "undefined") {
+      let lebarTerakhir = wadah.clientWidth;
+      const pengamatUkuran = new window.ResizeObserver(() => {
+        if (!petaLeaflet) return;
+        const lebarBaru = wadah.clientWidth;
+        petaLeaflet.invalidateSize({ pan: false });
+        if (state.tampilanProvinsiUtuh && Math.abs(lebarBaru - lebarTerakhir) > 16) {
+          lebarTerakhir = lebarBaru;
+          petaLeaflet.fitBounds(BATAS_DARATAN_JATENG, { ...OPSI_PAS_PROVINSI, animate: false });
+        }
+        renderLabelDaerah();
+      });
+      pengamatUkuran.observe(wadah);
+    }
+
+    wadah.addEventListener("click", (ev) => {
+      const node = ev.target.closest(".map-node");
+      if (!node) return;
+      ev.stopPropagation();
+      const kode = node.getAttribute("data-kode");
+      if (kode) {
+        state.kodeTerpilih = kode;
+        renderDeskriptif();
+      }
+    });
+
+    wadah.addEventListener("keydown", (ev) => {
+      const node = ev.target.closest(".map-node");
+      if (!node) return;
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const kode = node.getAttribute("data-kode");
+        if (kode) {
+          state.kodeTerpilih = kode;
+          renderDeskriptif();
+          const pengganti = wadah.querySelector(`.map-node[data-kode="${kode}"]`);
+          if (pengganti) pengganti.focus();
+        }
+      }
+    });
+
+    wadah.addEventListener("mouseover", (ev) => {
+      const node = ev.target.closest(".map-node");
+      if (!node) return;
+      tampilkanTooltipPeta(node.getAttribute("data-kode"));
+    });
+
+    wadah.addEventListener("mouseout", (ev) => {
+      const node = ev.target.closest(".map-node");
+      if (!node) return;
+      if (!state.kodeHover) {
+        tampilkanTooltipPeta(null);
+      }
+    });
+  }
+
+  function aturModeDasarPeta(modeBaru) {
+    state.modePeta = modeBaru;
+    const wadah = document.getElementById("peta-jateng");
+    const btnWilayah = document.getElementById("mode-peta-wilayah");
+    const btnOsm = document.getElementById("mode-peta-osm");
+
+    const modeOsmAktif = modeBaru === "osm";
+    wadah.classList.toggle("is-osm-mode", modeOsmAktif);
+    btnWilayah.classList.toggle("is-mode-active", !modeOsmAktif);
+    btnWilayah.setAttribute("aria-pressed", String(!modeOsmAktif));
+    btnOsm.classList.toggle("is-mode-active", modeOsmAktif);
+    btnOsm.setAttribute("aria-pressed", String(modeOsmAktif));
+
+    if (petaLeaflet && layerTileOsm) {
+      if (modeOsmAktif && !petaLeaflet.hasLayer(layerTileOsm)) {
+        layerTileOsm.addTo(petaLeaflet);
+      } else if (!modeOsmAktif && petaLeaflet.hasLayer(layerTileOsm)) {
+        petaLeaflet.removeLayer(layerTileOsm);
+      }
+    }
+    renderPeta();
+  }
+
+  function fokuskanWilayahDiPeta(kodeBps) {
+    if (!petaLeaflet) return;
+    petaLeaflet.stop();
+    state.tampilanProvinsiUtuh = false;
+    const poligon = indeksPoligonKode.get(kodeBps);
+    if (poligon && poligon.getBounds) {
+      petaLeaflet.fitBounds(poligon.getBounds(), { maxZoom: 11, padding: [36, 36] });
+      return;
+    }
+    const item = state.wilayah.find((d) => d.kode_bps === kodeBps);
+    if (item) {
+      petaLeaflet.setView([item.lat, item.lon], 10.5);
+    }
+  }
+
+  function renderLabelDaerah() {
+    if (!petaLeaflet || !layerLabel || !state.geojson) return;
+    layerLabel.clearLayers();
+
+    if (state.modeLabel === "sembunyi") return;
+
+    const kodeTampil = new Set(getFilteredWilayah().map((d) => d.kode_bps));
+    const kandidat = [...state.geojson.features].sort((a, b) => {
+      const pa = a.properties;
+      const pb = b.properties;
+      const skorPrio = (pr) => {
+        if (pr.kode_bps === state.kodeTerpilih) return 1000;
+        if (pr.kode_bps === state.kodeHover) return 900;
+        if (pr.tipe_wilayah === "Kota") return 700;
+        if (KODE_LABEL_PRIORITAS.has(pr.kode_bps)) return 500;
+        return 100 + (pr.area_rank || 0) * 100;
+      };
+      return skorPrio(pb) - skorPrio(pa);
+    });
+
+    const kotakTerpasang = [];
+
+    kandidat.forEach((ft) => {
+      const pr = ft.properties;
+      const kode = pr.kode_bps;
+      const tetangga = pr.tipe_wilayah === "Tetangga";
+
+      if (!tetangga && !kodeTampil.has(kode) && kode !== state.kodeTerpilih) {
+        return;
+      }
+
+      if (state.modeLabel === "otomatis" && kode !== state.kodeTerpilih) {
+        const pt = petaLeaflet.latLngToContainerPoint([pr.label_lat, pr.label_lon]);
+        const setengahL = (pr.label_peta.length * 5.8 + 8) / 2;
+        const setengahT = 7.5;
+        const kotak = {
+          kiri: pt.x - setengahL,
+          kanan: pt.x + setengahL,
+          atas: pt.y - setengahT,
+          bawah: pt.y + setengahT
+        };
+        const tabrakan = kotakTerpasang.some(
+          (k) =>
+            kotak.kiri < k.kanan &&
+            kotak.kanan > k.kiri &&
+            kotak.atas < k.bawah &&
+            kotak.bawah > k.atas
+        );
+        if (tabrakan) return;
+        kotakTerpasang.push(kotak);
+      } else if (state.modeLabel === "otomatis" && kode === state.kodeTerpilih) {
+        const pt = petaLeaflet.latLngToContainerPoint([pr.label_lat, pr.label_lon]);
+        const setengahL = (pr.label_peta.length * 6.2 + 10) / 2;
+        kotakTerpasang.push({
+          kiri: pt.x - setengahL,
+          kanan: pt.x + setengahL,
+          atas: pt.y - 8.5,
+          bawah: pt.y + 8.5
+        });
+      }
+
+      const kelasTambahan = tetangga
+        ? " is-neighbor"
+        : kode === state.kodeTerpilih
+          ? " is-selected"
+          : pr.tipe_wilayah === "Kota"
+            ? " is-kota"
+            : "";
+
+      const ikonLabel = window.L.divIcon({
+        className: "regency-label-icon",
+        iconSize: [0, 0],
+        html: `<span class="regency-label${kelasTambahan}">${pr.label_peta}</span>`
+      });
+
+      window.L.marker([pr.label_lat, pr.label_lon], {
+        pane: "labelPaneCustom",
+        icon: ikonLabel,
+        interactive: false,
+        keyboard: false
+      }).addTo(layerLabel);
+    });
   }
 
   function renderPeta() {
-    const grup = document.getElementById("grup-titik-peta");
     const keterangan = document.getElementById("keterangan-skala-peta");
-    grup.innerHTML = "";
+    sinkronkanPilMetrik();
+    perbaruiTombolLabel();
 
     if (state.wilayah.length === 0) return;
 
+    pastikanPetaLeaflet();
+    if (!petaLeaflet) return;
+
     const metrik = state.metrikPeta;
+    const info = INFO_METRIK_PETA[metrik] || INFO_METRIK_PETA.pengeluaran_2024;
     const nilaiList = state.wilayah.map((d) => d[metrik]);
     const minV = Math.min(...nilaiList);
     const maxV = Math.max(...nilaiList);
+    const gelap = document.documentElement.getAttribute("data-theme") === "dark";
+    const modeOsm = state.modePeta === "osm";
 
-    const labelMetrik = {
-      pengeluaran_2024: "Pengeluaran per Kapita 2024 (ribu Rp/tahun)",
-      kepadatan: "Kepadatan Penduduk (jiwa/km²)",
-      umk_2025: "UMK Resmi 2025 (Rp/bulan)",
-      laju_pdrb: "Laju Pertumbuhan PDRB 2023 (%)",
-      skor_kelayakan: "Skor Kelayakan Dasar LokaSite (0-100)"
-    }[metrik];
+    keterangan.textContent = `${info.nama}: ${info.formatRentang(minV)} s.d. ${info.formatRentang(maxV)} (35 Kab/Kota)`;
 
-    keterangan.textContent = `Indikator aktif: ${labelMetrik}. Rentang Jawa Tengah: ${fmtDec.format(minV)} s.d. ${fmtDec.format(maxV)}.`;
-
+    const petaWilayah = new Map(state.wilayah.map((d) => [d.kode_bps, d]));
     const kodeTampil = new Set(getFilteredWilayah().map((d) => d.kode_bps));
 
-    state.wilayah.forEach((d) => {
-      const { x, y } = proyeksikanKoordinat(d.lon, d.lat);
-      const rasio = maxV === minV ? 0.5 : (d[metrik] - minV) / (maxV - minV);
-      const radius = 5.5 + rasio * 9.5;
-      const aktif = d.kode_bps === state.kodeTerpilih;
-      const tersaringMasuk = kodeTampil.has(d.kode_bps);
-
-      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-      g.setAttribute("class", `map-node${aktif ? " is-selected" : ""}`);
-      g.setAttribute("tabindex", tersaringMasuk ? "0" : "-1");
-      g.setAttribute("role", "button");
-      g.setAttribute("aria-pressed", String(aktif));
-      g.setAttribute(
-        "aria-label",
-        `${d.nama_wilayah}: ${labelMetrik} ${fmtDec.format(d[metrik])}`
-      );
-      g.style.opacity = tersaringMasuk ? "1" : "0.22";
-
-      const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-      circle.setAttribute("cx", String(x));
-      circle.setAttribute("cy", String(y));
-      circle.setAttribute("r", String(radius.toFixed(1)));
-      circle.setAttribute(
-        "fill",
-        aktif ? "var(--color-accent)" : rasio > 0.62 ? "var(--color-data)" : "var(--color-amber)"
-      );
-
-      const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-      title.textContent = `${d.nama_wilayah} (${d.klaster_ekonomi}) - ${fmtDec.format(d[metrik])}`;
-
-      g.appendChild(title);
-      g.appendChild(circle);
-
-      if (aktif || d.tipe_wilayah === "Kota") {
-        const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
-        label.setAttribute("x", String(x));
-        label.setAttribute("y", String(y - radius - 5));
-        label.setAttribute("text-anchor", "middle");
-        label.setAttribute("font-size", aktif ? "11.5" : "9.5");
-        label.setAttribute("font-weight", aktif ? "800" : "700");
-        label.setAttribute("fill", "var(--ink-primary)");
-        label.textContent = d.nama_wilayah.replace("Kabupaten ", "Kab. ");
-        g.appendChild(label);
+    const gayaFitur = (ft) => {
+      const pr = ft.properties;
+      if (pr.tipe_wilayah === "Tetangga") {
+        return {
+          fillColor: gelap ? "#232524" : "#E6E3DC",
+          fillOpacity: modeOsm ? 0.22 : 0.78,
+          color: gelap ? "#5E6873" : "#9AA3AD",
+          weight: 1,
+          dashArray: "3,3"
+        };
       }
 
-      const pilih = () => {
-        state.kodeTerpilih = d.kode_bps;
-        renderDeskriptif();
-      };
+      const d = petaWilayah.get(pr.kode_bps);
+      if (!d) {
+        return {
+          fillColor: gelap ? "#252624" : "#ECE9E0",
+          fillOpacity: 0.5,
+          color: gelap ? "#6E7B88" : "#808B96",
+          weight: 1
+        };
+      }
 
-      g.addEventListener("click", pilih);
-      g.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          pilih();
-        }
+      const rasio = maxV === minV ? 0.5 : (d[metrik] - minV) / (maxV - minV);
+      const aktif = d.kode_bps === state.kodeTerpilih;
+      const hover = d.kode_bps === state.kodeHover;
+      const tersaringMasuk = kodeTampil.has(d.kode_bps);
+
+      const opasitasDasar = modeOsm ? (aktif ? 0.56 : 0.36) : aktif ? 0.94 : 0.86;
+
+      return {
+        fillColor: warnaChoropleth(rasio, gelap),
+        fillOpacity: tersaringMasuk ? opasitasDasar : 0.16,
+        color: aktif
+          ? gelap
+            ? "#F07B67"
+            : "#B32D1B"
+          : hover
+            ? gelap
+              ? "#F2EFE9"
+              : "#171614"
+            : gelap
+              ? "#6F8091"
+              : "#6E7B87",
+        weight: aktif ? 2.8 : hover ? 2.1 : 1.05
+      };
+    };
+
+    if (state.geojson) {
+      if (!layerPoligon) {
+        indeksPoligonKode.clear();
+        layerPoligon = window.L.geoJSON(state.geojson, {
+          pane: "choroplethPane",
+          style: gayaFitur,
+          onEachFeature: (ft, layer) => {
+            const pr = ft.properties;
+            if (pr.tipe_wilayah === "Tetangga") return;
+
+            indeksPoligonKode.set(pr.kode_bps, layer);
+
+            layer.on("mouseover", () => {
+              state.kodeHover = pr.kode_bps;
+              layerPoligon.setStyle(gayaFitur);
+              jagaUrutanPoligonKota();
+              tampilkanTooltipPeta(pr.kode_bps);
+            });
+
+            layer.on("mouseout", () => {
+              state.kodeHover = null;
+              layerPoligon.setStyle(gayaFitur);
+              jagaUrutanPoligonKota();
+              tampilkanTooltipPeta(null);
+            });
+
+            layer.on("click", () => {
+              state.kodeTerpilih = pr.kode_bps;
+              renderDeskriptif();
+            });
+          }
+        }).addTo(petaLeaflet);
+      } else {
+        layerPoligon.setStyle(gayaFitur);
+      }
+      jagaUrutanPoligonKota();
+    }
+
+    layerTitik.clearLayers();
+    state.wilayah.forEach((d) => {
+      const rasio = maxV === minV ? 0.5 : (d[metrik] - minV) / (maxV - minV);
+      const ukuranDot = Math.round(11 + rasio * 10);
+      const aktif = d.kode_bps === state.kodeTerpilih;
+      const tersaringMasuk = kodeTampil.has(d.kode_bps);
+      const warnaDot = warnaTitikMetrik(rasio, aktif, gelap);
+
+      const ikonTitik = window.L.divIcon({
+        className: "map-node-icon",
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+        html: `<div class="map-node${aktif ? " is-selected" : ""}" data-kode="${d.kode_bps}" tabindex="${tersaringMasuk ? "0" : "-1"}" role="button" aria-pressed="${String(aktif)}" aria-label="${d.nama_wilayah}: ${info.nama} ${info.formatNilai(d[metrik])}" style="opacity:${tersaringMasuk ? "1" : "0.24"};"><span class="map-node-dot" style="width:${ukuranDot}px;height:${ukuranDot}px;background:${warnaDot};"></span></div>`
       });
 
-      grup.appendChild(g);
+      window.L.marker([d.lat, d.lon], {
+        pane: "markerPaneCustom",
+        icon: ikonTitik,
+        keyboard: false,
+        zIndexOffset: aktif ? 400 : d.tipe_wilayah === "Kota" ? 150 : 0
+      }).addTo(layerTitik);
     });
+
+    renderLabelDaerah();
+  }
+
+  function jagaUrutanPoligonKota() {
+    if (!layerPoligon) return;
+    layerPoligon.eachLayer((layer) => {
+      const pr = layer.feature && layer.feature.properties;
+      if (pr && pr.tipe_wilayah === "Kota" && layer.bringToFront) {
+        layer.bringToFront();
+      }
+    });
+    const layerAktif = indeksPoligonKode.get(state.kodeTerpilih);
+    if (layerAktif && layerAktif.bringToFront) {
+      const prAktif = layerAktif.feature && layerAktif.feature.properties;
+      if (prAktif && prAktif.tipe_wilayah === "Kota") {
+        layerAktif.bringToFront();
+      }
+    }
+  }
+
+  function formatSelisihPersen(nilai, acuan, balikWarna = false) {
+    if (!acuan || acuan === 0) return `<span class="delta-neutral">0,0%</span>`;
+    const pct = ((nilai - acuan) / acuan) * 100;
+    if (Math.abs(pct) < 0.05) {
+      return `<span class="delta-neutral">0,0%</span>`;
+    }
+    const naik = pct > 0;
+    const kelasPositif = balikWarna ? !naik : naik;
+    const panah = naik ? "&#9650;" : "&#9660;";
+    const tanda = naik ? "+" : "-";
+    return `<span class="${kelasPositif ? "delta-pos" : "delta-neg"}">${panah} ${tanda}${fmtOne.format(Math.abs(pct))}%</span>`;
   }
 
   function renderInspektor() {
     const item = state.wilayah.find((d) => d.kode_bps === state.kodeTerpilih) || state.wilayah[0];
     if (!item) return;
 
+    const n = state.wilayah.length || 1;
+    const rataUmk = state.wilayah.reduce((s, x) => s + x.umk_2025, 0) / n;
+    const rataKepadatan = state.wilayah.reduce((s, x) => s + x.kepadatan, 0) / n;
+    const rataSkor = state.wilayah.reduce((s, x) => s + x.skor_kelayakan, 0) / n;
+    const rataTumbuh = state.wilayah.reduce((s, x) => s + x.pertumbuhan_pengeluaran, 0) / n;
+    const peringkatSkor = peringkatWilayahPadaMetrik(item.kode_bps, "skor_kelayakan");
+
     document.getElementById("inspektor-kode").textContent = `BPS ${item.kode_bps}`;
     document.getElementById("inspektor-nama").textContent = item.nama_wilayah;
-    document.getElementById("inspektor-klaster").textContent = `${item.tipe_wilayah} | Klaster: ${item.klaster_ekonomi}`;
+    document.getElementById("inspektor-klaster").textContent = item.klaster_ekonomi;
+    document.getElementById("inspektor-peringkat").textContent = `Peringkat #${peringkatSkor} / ${n}`;
+    document.getElementById("teks-koordinat-wilayah").textContent = formatKoordinatLSBT(item.lat, item.lon);
+
+    const tautanOsm = document.getElementById("tautan-osm-wilayah");
+    const tautanGmaps = document.getElementById("tautan-gmaps-wilayah");
+    tautanOsm.href = `https://www.openstreetmap.org/?mlat=${item.lat}&mlon=${item.lon}#map=12/${item.lat}/${item.lon}`;
+    tautanGmaps.href = `https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lon}`;
 
     const teksMamin =
       item.laju_mamin !== null
-        ? `${fmtDec.format(item.laju_mamin)}% (BRS Kab/Kota)`
-        : "Mengacu BRS Provinsi 11,24% (data kab/kota belum dirinci terbuka)";
+        ? `${fmtDec.format(item.laju_mamin)}%`
+        : "11,24% (Prov)";
+    const deltaMamin =
+      item.laju_mamin !== null
+        ? formatSelisihPersen(item.laju_mamin, 11.24)
+        : `<span class="delta-neutral">Acuan BRS</span>`;
 
-    const pairs = [
-      ["Pengeluaran per Kapita (2024)", `Rp ${fmtInt.format(item.pengeluaran_2024 * 1000)} / thn`],
-      ["Pertumbuhan Daya Beli (2023-2024)", `${fmtDec.format(item.pertumbuhan_pengeluaran)}%`],
-      ["Indeks Daya Beli thd Jateng (=100)", fmtDec.format(item.indeks_pengeluaran)],
-      ["Jumlah Penduduk (2023)", `${fmtInt.format(item.penduduk)} jiwa`],
-      ["Kepadatan Pasar", `${fmtOne.format(item.kepadatan)} jiwa/km²`],
-      ["UMK Resmi Tahun 2025", formatRupiah(item.umk_2025)],
-      ["Laju PDRB Umum (2023)", `${fmtDec.format(item.laju_pdrb)}%`],
-      ["PDRB Akomodasi & Makan Minum", teksMamin],
-      ["Skor Kelayakan Dasar LokaSite", `${fmtOne.format(item.skor_kelayakan)} / 100`]
+    const baris = [
+      {
+        metrik: "pengeluaran_2024",
+        label: "Pengeluaran 2024",
+        nilai: `Rp ${fmtInt.format(item.pengeluaran_2024 * 1000)}`,
+        delta: formatSelisihPersen(item.pengeluaran_2024, PROV_BENCHMARK_PENGELUARAN_2024)
+      },
+      {
+        metrik: "pertumbuhan_pengeluaran",
+        label: "Tumbuh Daya Beli",
+        nilai: `${fmtDec.format(item.pertumbuhan_pengeluaran)}%`,
+        delta: formatSelisihPersen(item.pertumbuhan_pengeluaran, rataTumbuh)
+      },
+      {
+        metrik: "penduduk",
+        label: "Populasi Pasar",
+        nilai: `${fmtInt.format(item.penduduk)} jiwa`,
+        delta: `<span class="delta-neutral">${fmtDec.format((item.penduduk / 37540962) * 100)}% Jateng</span>`
+      },
+      {
+        metrik: "kepadatan",
+        label: "Kepadatan Pasar",
+        nilai: `${fmtInt.format(item.kepadatan)} /km²`,
+        delta: formatSelisihPersen(item.kepadatan, rataKepadatan)
+      },
+      {
+        metrik: "umk_2025",
+        label: "UMK Resmi 2025",
+        nilai: formatRupiah(item.umk_2025),
+        delta: formatSelisihPersen(item.umk_2025, rataUmk, true)
+      },
+      {
+        metrik: "laju_pdrb",
+        label: "Laju PDRB Umum",
+        nilai: `${fmtDec.format(item.laju_pdrb)}%`,
+        delta: formatSelisihPersen(item.laju_pdrb, 4.98)
+      },
+      {
+        metrik: "laju_mamin",
+        label: "PDRB Makan Minum",
+        nilai: teksMamin,
+        delta: deltaMamin
+      },
+      {
+        metrik: "skor_kelayakan",
+        label: "Skor Kelayakan",
+        nilai: `${fmtOne.format(item.skor_kelayakan)} / 100`,
+        delta: formatSelisihPersen(item.skor_kelayakan, rataSkor)
+      }
     ];
 
-    const dl = document.getElementById("inspektor-metrik");
-    dl.innerHTML = pairs
-      .map(
-        ([k, v]) =>
-          `<div class="metric-pair"><dt>${k}</dt><dd>${v}</dd></div>`
-      )
+    const tbody = document.getElementById("inspektor-metrik");
+    tbody.innerHTML = baris
+      .map((b) => {
+        const sorot = b.metrik === state.metrikPeta ? ' class="is-active-metric"' : "";
+        return `<tr${sorot}>
+          <td><strong>${b.label}</strong></td>
+          <td class="num-col">${b.nilai}</td>
+          <td class="num-col">${b.delta}</td>
+        </tr>`;
+      })
       .join("");
   }
 
@@ -888,18 +1381,24 @@
   async function muatDataBawaan() {
     setStatusGlobal("loading", "Memuat data resmi 35 Kabupaten/Kota BPS Provinsi Jawa Tengah...");
     try {
-      const [resKab, resTri] = await Promise.all([
+      const [resKab, resTri, resGeo] = await Promise.all([
         fetch("data/bps_jateng_35_kabkota.csv"),
-        fetch("data/bps_jateng_akomodasi_triwulanan.csv")
+        fetch("data/bps_jateng_akomodasi_triwulanan.csv"),
+        fetch("data/jateng_35_kabkota.geojson")
       ]);
 
-      if (!resKab.ok || !resTri.ok) {
-        throw new Error("Gagal mengambil berkas CSV bawaan dari direktori data/.");
+      if (!resKab.ok || !resTri.ok || !resGeo.ok) {
+        throw new Error("Gagal mengambil berkas CSV atau GeoJSON bawaan dari direktori data/.");
       }
 
-      const [txtKab, txtTri] = await Promise.all([resKab.text(), resTri.text()]);
+      const [txtKab, txtTri, geoJson] = await Promise.all([
+        resKab.text(),
+        resTri.text(),
+        resGeo.json()
+      ]);
       state.wilayah = enrichWilayah(parseCSV(txtKab));
       state.triwulanan = parseCSV(txtTri);
+      state.geojson = geoJson;
 
       setStatusGlobal("hidden", "");
       renderSemua();
@@ -929,6 +1428,7 @@
       localStorage.setItem("lokasite-theme", target);
       tombolTema.setAttribute("aria-pressed", String(!gelap));
       tombolTema.textContent = gelap ? "Mode Gelap" : "Mode Terang";
+      renderPeta();
     });
 
     // Mobile drawer menu with Escape and focus return (R-26, R-32)
@@ -974,7 +1474,64 @@
 
     document.getElementById("metrik-peta").addEventListener("change", (ev) => {
       state.metrikPeta = ev.target.value;
-      renderPeta();
+      renderDeskriptif();
+    });
+
+    document.querySelectorAll("#pil-metrik-peta .metric-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.metrikPeta = btn.getAttribute("data-metrik");
+        renderDeskriptif();
+      });
+    });
+
+    document.getElementById("mode-peta-wilayah").addEventListener("click", () => {
+      aturModeDasarPeta("wilayah");
+    });
+
+    document.getElementById("mode-peta-osm").addEventListener("click", () => {
+      aturModeDasarPeta("osm");
+    });
+
+    document.getElementById("tombol-label-peta").addEventListener("click", () => {
+      const urutan = ["otomatis", "semua", "sembunyi"];
+      const idx = urutan.indexOf(state.modeLabel);
+      state.modeLabel = urutan[(idx + 1) % urutan.length];
+      perbaruiTombolLabel();
+      renderLabelDaerah();
+    });
+
+    document.getElementById("peta-zoom-in").addEventListener("click", () => {
+      state.tampilanProvinsiUtuh = false;
+      if (petaLeaflet) petaLeaflet.zoomIn(0.65);
+    });
+
+    document.getElementById("peta-zoom-out").addEventListener("click", () => {
+      state.tampilanProvinsiUtuh = false;
+      if (petaLeaflet) petaLeaflet.zoomOut(0.65);
+    });
+
+    document.getElementById("peta-reset-view").addEventListener("click", () => {
+      state.tampilanProvinsiUtuh = true;
+      if (petaLeaflet) {
+        petaLeaflet.stop();
+        petaLeaflet.fitBounds(BATAS_DARATAN_JATENG, OPSI_PAS_PROVINSI);
+      }
+    });
+
+    document.getElementById("peta-perluas").addEventListener("click", (ev) => {
+      state.petaDiperluas = !state.petaDiperluas;
+      document.getElementById("wadah-kerja-peta").classList.toggle("is-map-expanded", state.petaDiperluas);
+      ev.currentTarget.setAttribute("aria-pressed", String(state.petaDiperluas));
+      if (petaLeaflet) {
+        setTimeout(() => {
+          petaLeaflet.invalidateSize();
+          petaLeaflet.fitBounds(BATAS_DARATAN_JATENG, OPSI_PAS_PROVINSI);
+        }, 60);
+      }
+    });
+
+    document.getElementById("tombol-fokus-peta").addEventListener("click", () => {
+      fokuskanWilayahDiPeta(state.kodeTerpilih);
     });
 
     const resetFilter = () => {

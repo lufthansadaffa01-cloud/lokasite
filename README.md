@@ -33,6 +33,7 @@ Seluruh angka dasar pada basis data dan dasbor LokaSite bersumber dari publikasi
 ### Berkas Data Siap Pakai di Repositori Ini
 - `data/bps_jateng_35_kabkota.csv`: Matriks lengkap 35 Kabupaten/Kota di Jawa Tengah (kode BPS, koordinat geografis ibu kota, pengeluaran per kapita 2023-2024, populasi, luas km², UMK 2024-2025, laju PDRB).
 - `data/bps_jateng_akomodasi_triwulanan.csv`: Seri pertumbuhan triwulanan sektor Penyediaan Akomodasi dan Makan Minum terhadap PDRB umum Jawa Tengah (BRS BPS Jawa Tengah 2023-2024).
+- `data/jateng_35_kabkota.geojson`: Batas administratif poligon seluruh 35 Kabupaten/Kota di Provinsi Jawa Tengah beserta titik label nama daerah untuk pemetaan choropleth dan lapisan OpenStreetMap.
 - `data/lokasite.db`: Basis data relasional SQLite yang dibangun otomatis dari skema SQL dan kedua berkas CSV di atas.
 
 ---
@@ -40,7 +41,7 @@ Seluruh angka dasar pada basis data dan dasbor LokaSite bersumber dari publikasi
 ## 3. Empat Jenis Analitik yang Diterapkan
 
 1. **Analitik Deskriptif (*Apa yang terjadi?*)**
-   - Peta kartografi interaktif 35 Kabupaten/Kota Jawa Tengah dengan penyaring klaster wilayah dan pilihan indikator (Pengeluaran per Kapita 2024, Kepadatan Pasar, UMK 2025, Laju PDRB, Skor Dasar).
+   - Peta batas administratif interaktif 35 Kabupaten/Kota Jawa Tengah berbasis GeoJSON & Leaflet dengan dua mode tampilan (**Peta Wilayah** choropleth dan **OpenStreetMap**), label nama seluruh kabupaten/kota, pil pemilih indikator cepat, kontrol zoom/fokus wilayah, serta perbandingan selisih indikator terhadap rata-rata Jawa Tengah.
    - Tabel pemeringkatan lengkap 35 wilayah beserta indeks daya beli relatif terhadap rata-rata Provinsi Jawa Tengah (`Rp 12.276.000/orang/tahun = 100`).
 2. **Analitik Diagnostik (*Mengapa hal itu terjadi?*)**
    - Perbandingan struktural 4 klaster wilayah (`Metropolitan & Kampus`, `Koridor Industri & Manufaktur`, `Penyangga & Wisata/Kuliner`, serta `Agropolitan & Pasar Rakyat`).

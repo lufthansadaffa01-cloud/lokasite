@@ -6,7 +6,9 @@
   <meta name="description" content="LokaSite mengubah data makro resmi BPS 35 Kabupaten/Kota di Jawa Tengah menjadi analisis kelayakan lokasi, proyeksi arus kas, dan batas sewa aman untuk ekspansi UMKM F&B.">
   <title>LokaSite: Intelijen Lokasi &amp; Ekspansi Ritel F&amp;B Jawa Tengah</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23171614'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-size='20' font-weight='800' text-anchor='middle' fill='%23F2EFE9'%3EL%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/styles.css">
+  <script src="vendor/leaflet/leaflet.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
 <body>
@@ -120,6 +122,21 @@
           </p>
         </div>
 
+        <div class="metric-pill-toolbar" role="group" aria-label="Pilih indikator utama peta">
+          <div class="pill-row" id="pil-metrik-peta">
+            <button type="button" class="metric-pill is-active" data-metrik="pengeluaran_2024" aria-pressed="true">Pengeluaran 2024</button>
+            <button type="button" class="metric-pill" data-metrik="skor_kelayakan" aria-pressed="false">Skor Kelayakan</button>
+            <button type="button" class="metric-pill" data-metrik="kepadatan" aria-pressed="false">Kepadatan Pasar</button>
+            <button type="button" class="metric-pill" data-metrik="umk_2025" aria-pressed="false">UMK 2025</button>
+            <button type="button" class="metric-pill" data-metrik="laju_pdrb" aria-pressed="false">Laju PDRB</button>
+          </div>
+          <div class="map-mode-switch" role="group" aria-label="Mode tampilan peta dan nama daerah">
+            <button type="button" id="mode-peta-wilayah" class="btn btn-compact is-mode-active" aria-pressed="true">Peta Wilayah</button>
+            <button type="button" id="mode-peta-osm" class="btn btn-compact" aria-pressed="false">OpenStreetMap</button>
+            <button type="button" id="tombol-label-peta" class="btn btn-compact" aria-pressed="true">Nama Daerah: Rapi</button>
+          </div>
+        </div>
+
         <div class="control-bar cols-4">
           <div class="field-group">
             <label for="cari-wilayah">Cari Kabupaten atau Kota</label>
@@ -144,10 +161,10 @@
             <label for="metrik-peta">Indikator Warna &amp; Ukuran Peta</label>
             <select id="metrik-peta" class="select-control">
               <option value="pengeluaran_2024">Pengeluaran per Kapita 2024 (Ribu Rp)</option>
+              <option value="skor_kelayakan">Skor Kelayakan Dasar LokaSite (0-100)</option>
               <option value="kepadatan">Kepadatan Penduduk (Jiwa/km²)</option>
               <option value="umk_2025">UMK Resmi 2025 (Rp/Bulan)</option>
               <option value="laju_pdrb">Laju Pertumbuhan PDRB (%)</option>
-              <option value="skor_kelayakan">Skor Kelayakan Dasar LokaSite (0-100)</option>
             </select>
           </div>
           <div class="field-group">
@@ -155,43 +172,78 @@
           </div>
         </div>
 
-        <div class="map-workbench">
+        <div class="map-workbench" id="wadah-kerja-peta">
           <div class="map-frame">
-            <div class="map-svg-wrap">
-              <svg
+            <div class="map-canvas-wrap" id="bungkus-kanvas-peta">
+              <div
                 id="peta-jateng"
-                class="jateng-svg"
-                viewBox="0 0 820 440"
-                role="img"
-                aria-label="Peta interaktif 35 Kabupaten dan Kota di Provinsi Jawa Tengah"
-              >
-                <title>Peta Sebaran Indikator Makro 35 Kabupaten dan Kota Jawa Tengah</title>
-                <!-- Simplified geographic boundary of Central Java (108.6E-111.7E, 6.4S-8.2S) -->
-                <path
-                  class="jateng-land"
-                  d="M 58,128 L 122,126 L 198,132 L 265,134 L 325,130 L 392,135 L 448,118 L 495,58 L 534,88 L 575,108 L 642,96 L 718,92 L 764,158 L 732,208 L 664,238 L 656,315 L 622,362 L 568,334 L 495,332 L 408,336 L 315,326 L 235,318 L 138,342 L 78,325 L 54,242 Z"
-                ></path>
-                <g id="grup-titik-peta"></g>
-              </svg>
+                class="jateng-leaflet-map"
+                role="region"
+                aria-label="Peta interaktif batas wilayah 35 Kabupaten dan Kota di Provinsi Jawa Tengah"
+              ></div>
+
+              <div id="tooltip-peta" class="map-hover-card num" hidden></div>
+
+              <div class="map-controls-stack" aria-label="Kontrol perbesaran peta">
+                <button type="button" id="peta-zoom-in" class="map-ctrl-btn" title="Perbesar peta" aria-label="Perbesar peta">+</button>
+                <button type="button" id="peta-zoom-out" class="map-ctrl-btn" title="Perkecil peta" aria-label="Perkecil peta">&minus;</button>
+                <button type="button" id="peta-reset-view" class="map-ctrl-btn" title="Tampilkan seluruh Jawa Tengah" aria-label="Tampilkan seluruh Jawa Tengah">&#8634;</button>
+                <button type="button" id="peta-perluas" class="map-ctrl-btn" title="Perluas tampilan peta" aria-label="Perluas tampilan peta" aria-pressed="false">&#x2922;</button>
+              </div>
+
+              <div class="map-gesture-hint">
+                Seret untuk menggeser, gulir untuk memperbesar, klik daerah untuk rincian
+              </div>
             </div>
-            <div class="map-legend">
-              <span id="keterangan-skala-peta">Ukuran lingkaran dan kepekatan warna mengikuti nilai indikator terpilih.</span>
-              <span>Gunakan Tab + Enter atau klik titik untuk memilih wilayah.</span>
+
+            <div class="map-scale-footer num">
+              <div class="scale-gradient-group">
+                <span id="label-skala-bawah" class="scale-end-label">Terendah</span>
+                <span id="batang-skala-warna" class="scale-gradient-bar" aria-hidden="true"></span>
+                <span id="label-skala-atas" class="scale-end-label">Tertinggi</span>
+              </div>
+              <span id="keterangan-skala-peta" class="scale-range-text">Memuat batas administratif 35 Kabupaten/Kota Jawa Tengah...</span>
             </div>
           </div>
 
           <div class="region-inspector" aria-live="polite">
             <div class="panel-band band-ink">
               <span>DETAIL WILAYAH TERPILIH</span>
-              <span id="inspektor-kode" class="num">3374</span>
+              <span id="inspektor-kode" class="num">BPS 3372</span>
             </div>
             <div class="inspector-body">
-              <div>
-                <h3 id="inspektor-nama" class="inspector-title">Kota Semarang</h3>
-                <p id="inspektor-klaster" class="inspector-meta">Metropolitan &amp; Kampus</p>
+              <div class="inspector-header-block">
+                <div class="inspector-chip-row">
+                  <span id="inspektor-klaster" class="inspector-pill">Metropolitan &amp; Kampus</span>
+                  <span id="inspektor-peringkat" class="inspector-rank-pill num">Peringkat #1 / 35</span>
+                </div>
+                <h3 id="inspektor-nama" class="inspector-title">Kota Surakarta</h3>
+                <p id="inspektor-koordinat" class="inspector-coords num">
+                  <span id="teks-koordinat-wilayah">7,58° LS, 110,82° BT</span>
+                  <span aria-hidden="true">&middot;</span>
+                  <a id="tautan-osm-wilayah" class="ext-map-link" href="https://www.openstreetmap.org/?mlat=-7.575&amp;mlon=110.824#map=12/-7.575/110.824" target="_blank" rel="noopener noreferrer">Buka di OpenStreetMap</a>
+                  <span aria-hidden="true">&middot;</span>
+                  <a id="tautan-gmaps-wilayah" class="ext-map-link" href="https://www.google.com/maps/search/?api=1&amp;query=-7.575,110.824" target="_blank" rel="noopener noreferrer">Google Maps</a>
+                </p>
               </div>
-              <dl class="metric-pairs num" id="inspektor-metrik"></dl>
-              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+
+              <div class="inspector-table-wrap">
+                <table class="inspector-comp-table num" aria-label="Perbandingan indikator wilayah terhadap rata-rata Jawa Tengah">
+                  <thead>
+                    <tr>
+                      <th scope="col">Indikator</th>
+                      <th scope="col" class="num-col">Nilai</th>
+                      <th scope="col" class="num-col">vs Jateng</th>
+                    </tr>
+                  </thead>
+                  <tbody id="inspektor-metrik"></tbody>
+                </table>
+              </div>
+
+              <div class="inspector-actions">
+                <button type="button" id="tombol-fokus-peta" class="btn btn-compact">
+                  Fokuskan di Peta
+                </button>
                 <button type="button" id="tombol-kirim-prediktif" class="btn btn-data btn-compact">
                   Proyeksikan 12 Bulan Wilayah Ini
                 </button>
@@ -452,6 +504,9 @@
               </a>
               <a class="btn" href="data/bps_jateng_akomodasi_triwulanan.csv" download="bps_jateng_akomodasi_triwulanan.csv">
                 Unduh CSV Triwulanan Mamin
+              </a>
+              <a class="btn" href="data/jateng_35_kabkota.geojson" download="jateng_35_kabkota.geojson">
+                Unduh GeoJSON Batas Wilayah
               </a>
             </div>
 
